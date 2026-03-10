@@ -57,191 +57,252 @@
     <div id="results">
         <p id="coordsDisplay"></p>
     </div>
-
-                    <div id="map"></div>
+    
+    <div id="map"></div>
                     
     <script>
 		  navigator.geolocation.getCurrentPosition(async (position) => {
-                       const x = position.coords.longitude;
-                       const y = position.coords.latitude;
-                       
-                       const baseUrl = "https://gisservices.its.ny.gov/arcgis/rest/services/Locators/Street_and_Address_Composite/GeocodeServer/reverseGeocode";
-                       
-                                   const params = new URLSearchParams({
-                Location:  JSON.stringify({ x: x, y: y, spatialReference: { wkid: 4326 } }),
-                f: "json",
-                outSR: "4326"
-            });
-            
-            try {
-                const response = await fetch(`${baseUrl}?${params.toString()}`);
-                const data = await response.json();
+	      const x = position.coords.longitude;
+	      const y = position.coords.latitude;
 
-                document.getElementById('street').value=data.address.Street;
-                document.getElementById('city').value=data.address.City;
-                document.getElementById('zip').value=data.address.ZIP;
-                
-                document.getElementById('street').placeholder=data.address.Street;
-                document.getElementById('city').placeholder=data.address.City;
-                document.getElementById('zip').placeholder=data.address.ZIP;
-                
-                getCoordinates();
-                  
-                } catch (error) {
-					console.log(error)
-				}
- 
-				   })
-		
-		 const map = L.map('map');
-		 let marker = null;
-		
-        async function getCoordinates() {
-            const street = document.getElementById('street').value;
-            const city = document.getElementById('city').value;
-            const zip = document.getElementById('zip').value;
-            const display = document.getElementById('coordsDisplay');
-            const resultsDiv = document.getElementById('results');
+	      const baseUrl =
+	          "https://gisservices.its.ny.gov/arcgis/rest/services/Locators/Street_and_Address_Composite/GeocodeServer/reverseGeocode";
 
-            // Clear previous results
-            display.innerHTML = "Searching...";
-            resultsDiv.style.display = "block";
+	      const params = new URLSearchParams({
+	          Location: JSON.stringify({
+	              x: x,
+	              y: y,
+	              spatialReference: {
+	                  wkid: 4326
+	              }
+	          }),
+	          f: "json",
+	          outSR: "4326"
+	      });
 
-            // Official NYS Geocoder REST Endpoint
-            const baseUrl = "https://gisservices.its.ny.gov/arcgis/rest/services/Locators/Street_and_Address_Composite/GeocodeServer/findAddressCandidates";
-            
-            const params = new URLSearchParams({
-                Street: street,
-                City: city,
-                ZIP: zip,
-                f: "json",
-                outSR: "4326", // Returns standard WGS84 (Lat/Lon)
-                maxLocations: 1
-            });
+	      try {
+	          const response = await fetch(
+	              `${baseUrl}?${params.toString()}`);
+	          const data = await response.json();
 
-            try {
-                const response = await fetch(`${baseUrl}?${params.toString()}`);
-                const data = await response.json();
-                
-                if (data.candidates && data.candidates.length > 0) {
-                    const match = data.candidates[0];
-                    const lat = match.location.y.toFixed(6);
-                    const lon = match.location.x.toFixed(6);
-                                        
-                    display.innerHTML = `
+	          document.getElementById('street').value = data
+	              .address.Street;
+	          document.getElementById('city').value = data
+	              .address.City;
+	          document.getElementById('zip').value = data
+	              .address.ZIP;
+
+	          document.getElementById('street').placeholder =
+	              data.address.Street;
+	          document.getElementById('city').placeholder =
+	              data.address.City;
+	          document.getElementById('zip').placeholder =
+	              data.address.ZIP;
+
+	          getCoordinates();
+
+	      } catch (error) {
+	          console.log(error)
+	      }
+
+	  })
+
+	  const map = L.map('map');
+	  let marker = null;
+
+	  async function getCoordinates() {
+	      const street = document.getElementById('street').value;
+	      const city = document.getElementById('city').value;
+	      const zip = document.getElementById('zip').value;
+	      const display = document.getElementById('coordsDisplay');
+	      const resultsDiv = document.getElementById('results');
+
+	      // Clear previous results
+	      display.innerHTML = "Searching...";
+	      resultsDiv.style.display = "block";
+
+	      // Official NYS Geocoder REST Endpoint
+	      const baseUrl =
+	          "https://gisservices.its.ny.gov/arcgis/rest/services/Locators/Street_and_Address_Composite/GeocodeServer/findAddressCandidates";
+
+	      const params = new URLSearchParams({
+	          Street: street,
+	          City: city,
+	          ZIP: zip,
+	          f: "json",
+	          outSR: "4326", // Returns standard WGS84 (Lat/Lon)
+	          maxLocations: 1
+	      });
+
+	      try {
+	          const response = await fetch(
+	              `${baseUrl}?${params.toString()}`);
+	          const data = await response.json();
+
+	          if (data.candidates && data.candidates.length > 0) {
+	              const match = data.candidates[0];
+	              const lat = match.location.y.toFixed(6);
+	              const lon = match.location.x.toFixed(6);
+
+	              display.innerHTML = `
                         <strong>Found:</strong> ${match.address}<br>
                         <strong>Latitude:</strong> ${lat}<br>
                         <strong>Longitude:</strong> ${lon}
-                    ` ;                   
-              
-             
-           document.getElementById("map").style.display = "block";
-           map.setView([match.location.y, match.location.x], 16);        
-              
-           if (marker !== null) map.removeLayer(marker);                                                      
-		   marker = L.marker([match.location.y, match.location.x]).addTo(map);
-         
-               L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                   maxZoom: 19,
-                   attribution: '&copy; <a href="http://www.openstreetmap.org">OpenStreetMap</a>'
-               }).addTo(map);
-               
-               {
-                 const baseUrl = "https://gisservices.its.ny.gov/arcgis/rest/services/NYS_Congressional_Districts/FeatureServer/0/query";
-				
-				// ArcGIS Spatial Query Parameters
-				const params = new URLSearchParams({
-					where: "1=1",
-					geometry: JSON.stringify({ x: lon, y: lat, spatialReference: { wkid: 4326 } }),
-					geometryType: "esriGeometryPoint",
-					spatialRel: "esriSpatialRelIntersects",
-					outFields: "DISTRICT,NAME,PARTY",
-					returnGeometry: false,
-					f: "json"
-				});
+                    `;
 
-					const response = await fetch(`${baseUrl}?${params.toString()}`);
-					const ad_data = await response.json();
 
-					if (ad_data.features && ad_data.features.length > 0) {
-						display.innerHTML =   display.innerHTML  +                
-						 `<p><strong>Congressonal District:</strong>  `+
-						ad_data.features[0].attributes.DISTRICT + '<br /><strong>Member:</strong> ' +
-						ad_data.features[0].attributes.NAME + ' (' +
-						ad_data.features[0].attributes.PARTY.substring(0,1) + ')'
-						;
-					} else {
-						display.textContent =   display.innerHTML  + "<br />No Senate district found for this location.";
-					}
-            }
-            
-            {               
-            const baseUrl = "https://gisservices.its.ny.gov/arcgis/rest/services/NYS_Senate_Districts//FeatureServer/0/query";
-				
-				// ArcGIS Spatial Query Parameters
-				const params = new URLSearchParams({
-					where: "1=1",
-					geometry: JSON.stringify({ x: lon, y: lat, spatialReference: { wkid: 4326 } }),
-					geometryType: "esriGeometryPoint",
-					spatialRel: "esriSpatialRelIntersects",
-					outFields: "DISTRICT,NAME,PARTY",
-					returnGeometry: false,
-					f: "json"
-				});
+	              document.getElementById("map").style.display =
+	                  "block";
+	              map.setView([match.location.y, match.location.x],
+	                  16);
 
-					const response = await fetch(`${baseUrl}?${params.toString()}`);
-					const ad_data = await response.json();
+	              if (marker !== null) map.removeLayer(marker);
+	              marker = L.marker([match.location.y, match.location
+	                  .x
+	              ]).addTo(map);
 
-					if (ad_data.features && ad_data.features.length > 0) {
-						display.innerHTML =   display.innerHTML  +                
-						 `<p><strong>Senate District:</strong>  `+
-						ad_data.features[0].attributes.DISTRICT + '<br /><strong>Member:</strong> ' +
-						ad_data.features[0].attributes.NAME + ' (' +
-						ad_data.features[0].attributes.PARTY.substring(0,1) + ')'
-						;
-					} else {
-						display.textContent =   display.innerHTML  + "<br />No Senate district found for this location.";
-					}
-            
-		}
-		{
-				  const baseUrl = "https://gisservices.its.ny.gov/arcgis/rest/services/NYS_Assembly_Districts/FeatureServer/0/query";
-				
-				// ArcGIS Spatial Query Parameters
-				const params = new URLSearchParams({
-					where: "1=1",
-					geometry: JSON.stringify({ x: lon, y: lat, spatialReference: { wkid: 4326 } }),
-					geometryType: "esriGeometryPoint",
-					spatialRel: "esriSpatialRelIntersects",
-					outFields: "DISTRICT,NAME,PARTY",
-					returnGeometry: false,
-					f: "json"
-				});
+	              L.tileLayer(
+	                  'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+	                      maxZoom: 19,
+	                      attribution: '&copy; <a href="http://www.openstreetmap.org">OpenStreetMap</a>'
+	                  }).addTo(map);
 
-					const response = await fetch(`${baseUrl}?${params.toString()}`);
-					const ad_data = await response.json();
+	              {
+	                  const baseUrl =
+	                      "https://gisservices.its.ny.gov/arcgis/rest/services/NYS_Congressional_Districts/FeatureServer/0/query";
 
-					if (ad_data.features && ad_data.features.length > 0) {
-						display.innerHTML =   display.innerHTML  +                
-						 `<p><strong>Assembly District:</strong>  `+
-						ad_data.features[0].attributes.DISTRICT + '<br /><strong>Member:</strong> ' +
-						ad_data.features[0].attributes.NAME + ' (' +
-						ad_data.features[0].attributes.PARTY.substring(0,1) + ')'
-						;
-					} else {
-						display.textContent =   display.innerHTML  + "<br />No Assembly district found for this location.";
-					}
-        }    
-        
-        
-                } else {
-                    display.innerHTML = "<span class='error'>No location found for this address.</span>" ;
-                }
-            } catch (error) {
-                display.innerHTML = "<span class='error'>Error connecting to NYS service.</span>";
-                console.error(error);
-            }
-        }
+	                  // ArcGIS Spatial Query Parameters
+	                  const params = new URLSearchParams({
+	                      where: "1=1",
+	                      geometry: JSON.stringify({
+	                          x: lon,
+	                          y: lat,
+	                          spatialReference: {
+	                              wkid: 4326
+	                          }
+	                      }),
+	                      geometryType: "esriGeometryPoint",
+	                      spatialRel: "esriSpatialRelIntersects",
+	                      outFields: "DISTRICT,NAME,PARTY",
+	                      returnGeometry: false,
+	                      f: "json"
+	                  });
+
+	                  const response = await fetch(
+	                      `${baseUrl}?${params.toString()}`);
+	                  const ad_data = await response.json();
+
+	                  if (ad_data.features && ad_data.features
+	                      .length > 0) {
+	                      display.innerHTML = display.innerHTML +
+	                          `<p><strong>Congressonal District:</strong>  ` +
+	                          ad_data.features[0].attributes
+	                          .DISTRICT +
+	                          '<br /><strong>Member:</strong> ' +
+	                          ad_data.features[0].attributes.NAME +
+	                          ' (' +
+	                          ad_data.features[0].attributes.PARTY
+	                          .substring(0, 1) + ')';
+	                  } else {
+	                      display.textContent = display.innerHTML +
+	                          "<br />No Senate district found for this location.";
+	                  }
+	              }
+
+	              {
+	                  const baseUrl =
+	                      "https://gisservices.its.ny.gov/arcgis/rest/services/NYS_Senate_Districts//FeatureServer/0/query";
+
+	                  // ArcGIS Spatial Query Parameters
+	                  const params = new URLSearchParams({
+	                      where: "1=1",
+	                      geometry: JSON.stringify({
+	                          x: lon,
+	                          y: lat,
+	                          spatialReference: {
+	                              wkid: 4326
+	                          }
+	                      }),
+	                      geometryType: "esriGeometryPoint",
+	                      spatialRel: "esriSpatialRelIntersects",
+	                      outFields: "DISTRICT,NAME,PARTY",
+	                      returnGeometry: false,
+	                      f: "json"
+	                  });
+
+	                  const response = await fetch(
+	                      `${baseUrl}?${params.toString()}`);
+	                  const ad_data = await response.json();
+
+	                  if (ad_data.features && ad_data.features
+	                      .length > 0) {
+	                      display.innerHTML = display.innerHTML +
+	                          `<p><strong>Senate District:</strong>  ` +
+	                          ad_data.features[0].attributes
+	                          .DISTRICT +
+	                          '<br /><strong>Member:</strong> ' +
+	                          ad_data.features[0].attributes.NAME +
+	                          ' (' +
+	                          ad_data.features[0].attributes.PARTY
+	                          .substring(0, 1) + ')';
+	                  } else {
+	                      display.textContent = display.innerHTML +
+	                          "<br />No Senate district found for this location.";
+	                  }
+
+	              } {
+	                  const baseUrl =
+	                      "https://gisservices.its.ny.gov/arcgis/rest/services/NYS_Assembly_Districts/FeatureServer/0/query";
+
+	                  // ArcGIS Spatial Query Parameters
+	                  const params = new URLSearchParams({
+	                      where: "1=1",
+	                      geometry: JSON.stringify({
+	                          x: lon,
+	                          y: lat,
+	                          spatialReference: {
+	                              wkid: 4326
+	                          }
+	                      }),
+	                      geometryType: "esriGeometryPoint",
+	                      spatialRel: "esriSpatialRelIntersects",
+	                      outFields: "DISTRICT,NAME,PARTY",
+	                      returnGeometry: false,
+	                      f: "json"
+	                  });
+
+	                  const response = await fetch(
+	                      `${baseUrl}?${params.toString()}`);
+	                  const ad_data = await response.json();
+
+	                  if (ad_data.features && ad_data.features
+	                      .length > 0) {
+	                      display.innerHTML = display.innerHTML +
+	                          `<p><strong>Assembly District:</strong>  ` +
+	                          ad_data.features[0].attributes
+	                          .DISTRICT +
+	                          '<br /><strong>Member:</strong> ' +
+	                          ad_data.features[0].attributes.NAME +
+	                          ' (' +
+	                          ad_data.features[0].attributes.PARTY
+	                          .substring(0, 1) + ')';
+	                  } else {
+	                      display.textContent = display.innerHTML +
+	                          "<br />No Assembly district found for this location.";
+	                  }
+	              }
+
+
+	          } else {
+	              display.innerHTML =
+	                  "<span class='error'>No location found for this address.</span>";
+	          }
+	      } catch (error) {
+	          display.innerHTML =
+	              "<span class='error'>Error connecting to NYS service.</span>";
+	          console.error(error);
+	      }
+	  }
     </script>
 </body>
 </html>
